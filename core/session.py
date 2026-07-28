@@ -125,12 +125,22 @@ class ReaderSession:
         print(self.filename)
         print(f"Page: {self.current_page}/{self.total_pages}")
         print(f"Screen: {self.TARGET_WIDTH}x{self.TARGET_HEIGHT}")
+
+        epub_settings = self.get_epub_layout_settings()
+        if epub_settings is not None:
+            print(
+                f"EPUB layout: font={epub_settings['font_size']} margin={epub_settings['margin']}"
+            )
+
         print()
         print(
             f"Commands: n=next(auto {self.get_selected_render_command()}), "
             f"p=prev(auto {self.get_selected_render_command()}), "
             f"m=change render, r/rf/r100/r150/r200=manual render, q=save and quit"
         )
+
+        if epub_settings is not None:
+            print("[/=font -/+   ]=font +   {=margin -   }=margin +")
 
     def _document_type_name(self):
         return type(self.document).__name__
@@ -449,3 +459,29 @@ class ReaderSession:
         )
         self.sleep_display()
         print(f"Saved: {self.current_page}/{self.total_pages}")
+
+
+    def is_epub(self):
+        return self.document_path.suffix.lower() == ".epub"
+
+    def get_epub_layout_settings(self):
+        if not self.is_epub() or not hasattr(self.document, "get_layout_settings"):
+            return None
+        return self.document.get_layout_settings()
+
+    def update_epub_layout(self, font_delta=0, margin_delta=0):
+        if not self.is_epub() or not hasattr(self.document, "update_layout_settings"):
+            print("EPUB layout controls are only available for EPUB documents.")
+            return None
+
+        current = self.document.get_layout_settings()
+        new_settings = self.document.update_layout_settings(
+            font_size=current["font_size"] + font_delta,
+            margin=current["margin"] + margin_delta,
+        )
+
+        self.total_pages = self.document.get_total_pages()
+        if self.current_page > self.total_pages:
+            self.current_page = self.total_pages
+
+        return new_settings

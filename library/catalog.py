@@ -7,7 +7,7 @@ LIBRARY_DIR = os.path.join(PROJECT_ROOT, "library")
 
 CATEGORY_EXTENSIONS = {
     "manga": {".cbz"},
-    "books": {".pdf"},
+    "books": {".pdf", ".epub"},
 }
 
 

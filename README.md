@@ -1,255 +1,146 @@
-# KINDAR
+# Kindar
 
-       .~~.   .~~.
-      '. \ ' ' / .'
-       .~ .~~~..~.                      _                          _
-      : .~.'~'.~. :   ___ ___ ___ ___| |_ ___ ___ ___ _ _    ___|_|
-     ~ (   ) (   ) ~ |  _| .'|_ -| . | . | -_|  _|  _| | |  | . | |
-    ( : '~'.~.'~' : )|_| |__,|___|  _|___|___|_| |_| |_  |  |  _|_|
-     ~ .~ (   ) ~. ~             |_|                 |___|  |_|
-      (  : '~' :  )
-       '~ .~~~. ~'
-           '~'
+Kindar is a small e-reader built with a Raspberry Pi Zero 2 W and a Waveshare 7.5" e-ink display.
 
-Minimal **embedded PDF and manga reader** built for **Raspberry Pi Zero 2 W**.
+The goal is simple: open a book, turn pages, remember where you left off, and keep the software lightweight.
 
-Kindar is a lightweight reading device prototype designed with an **embedded systems mindset**.  
-The project focuses on **simplicity, stability, and deterministic behavior** rather than feature-heavy software.
+> This project is still under active development.
 
 ---
 
-# Project Goals
+## Current Features
 
-Kindar aims to explore how a small Linux SBC can be turned into a **single‑purpose embedded device**.
+### Reader
 
-Core design goals:
+- PDF support
+- EPUB support
+- CBZ manga support
+- Resume from the last page
+- Multiple render modes
+- Automatic rendering while changing pages
+- PNG render cache
 
-- Minimal and distraction‑free reading environment
-- Stable long‑running operation
-- Predictable system behavior
-- Low memory footprint
-- Clean modular architecture
+### Display
 
-Instead of treating the Raspberry Pi as a general computer, Kindar treats it as a **firmware platform powering a dedicated device**.
+- Terminal backend
+- macOS preview backend
+- Waveshare 7.5" V2 e-ink backend
+- Clear + sleep on exit
 
----
+### Input
 
-# Key Engineering Highlights
+- Terminal controls
+- GPIO input abstraction
+- Composite terminal + GPIO input
+- Physical GPIO button support
+- GPIO5 → Next page
 
-This project intentionally focuses on **systems engineering practices** that are valuable for embedded or low‑level software development.
+### Reliability
 
-Highlights include:
-
-- Modular architecture with clear subsystem boundaries
-- Document abstraction layer supporting multiple formats
-- Display abstraction supporting multiple rendering targets
-- Atomic state persistence for crash safety
-- Render caching system for performance on low‑power hardware
-- Embedded‑friendly fail‑soft behavior
-- Headless Linux device workflow
-
-These design choices make Kindar closer to a **device firmware stack** than a typical Python application.
-
----
-
-# Current Status
-
-The core reading stack is implemented and functional, including direct e‑ink output on the target hardware.
-
-### Implemented
-
-System setup
-
-- Headless Raspberry Pi OS environment
-- SSH‑based device management
-- Modular project structure
-
-Reader functionality
-
-- Real PDF rendering via **PyMuPDF**
-- Real CBZ archive support
-- Natural page ordering for CBZ image entries
-- Page boundary enforcement
-- Resume from last read page
-
-Rendering pipeline
-
-- Grayscale render pipeline
-- Multiple DPI render modes (`100 / 150 / 200`)
-- Fitted render mode for e‑ink resolution
-- Rendered page caching
-- Memory usage monitoring
-- Automatic page render on navigation
-- Per-session render mode selection (`r100 / r150 / r200 / rf`)
-
-Persistence
-
-- JSON‑based reading state
-- Atomic state writes
-- Safe state normalization
-- Crash‑safe persistence
-
-Library system
-
-- Category‑based browsing
-- File filtering for supported formats
-- Protection against invalid files
-
-Architecture
-
-- Document abstraction layer
-- Display abstraction layer
-- Terminal display backend
-- Waveshare 7.5" e‑ink display backend
-- Session-level render mode control
+- Crash-safe reading progress
+- Atomic state saving
+- Automatic recovery
+- Render timing and memory logging
 
 ---
 
-# Supported Formats
+## Controls
 
-Books
+### Main menu
 
-```
-.pdf
+| Key | Action |
+|-----|--------|
+| 1 | Continue reading |
+| 2 | Manga |
+| 3 | Books |
+| 0 | Exit |
+
+### Reader
+
+| Key | Action |
+|-----|--------|
+| n | Next page |
+| p | Previous page |
+| m | Cycle render mode |
+| r | Render using current mode |
+| rf | Fitted render |
+| r100 | 100 DPI |
+| r150 | 150 DPI |
+| r200 | 200 DPI |
+| q | Save and quit |
+
+---
+
+## Running
+
+Terminal
+
+```bash
+KINDAR_DISPLAY=terminal \
+KINDAR_INPUT=terminal \
+python3 main.py
 ```
 
-Manga
+E-ink
 
+```bash
+KINDAR_DISPLAY=eink \
+KINDAR_INPUT=terminal \
+python3 main.py
 ```
-.cbz
+
+Terminal + GPIO
+
+```bash
+KINDAR_DISPLAY=eink \
+KINDAR_INPUT=gpio \
+python3 main.py
 ```
 
 ---
 
-# Architecture
+## Tests
+
+Run all tests
+
+```bash
+python3 -m pytest -v
+```
+
+Manual GPIO test (Raspberry Pi only)
+
+```bash
+python3 -m tools.manual_gpio_button
+```
+
+---
+
+## Hardware
+
+- Raspberry Pi Zero 2 W
+- Waveshare 7.5" V2 e-ink display
+- Tactile push button
+
+---
+
+## Project Structure
 
 ```
 kindar/
-├── main.py
 ├── core/
-│   ├── reader.py              # legacy compatibility wrapper
-│   ├── session.py             # reader session orchestration
-│   └── documents/
-│       ├── base.py            # document interface
-│       ├── pdf_document.py    # PDF implementation
-│       ├── cbz_document.py    # CBZ implementation
-│       └── factory.py         # document selection
 ├── display/
-│   ├── base.py                # display interface
-│   ├── terminal_display.py    # terminal backend
-│   └── eink_display.py        # Waveshare e‑ink backend
 ├── library/
-│   ├── books/
-│   ├── manga/
-│   └── catalog.py             # library listing
 ├── storage/
-│   └── state_manager.py       # persistence + recovery
+├── tests/
+├── tools/
 ├── ui/
-│   └── menu.py                # terminal UI
 ├── cache/
-├── state/
-└── logs/
+├── logs/
+└── state/
 ```
-
-The architecture separates responsibilities into several independent layers:
-
-- **Document layer** – parsing and rendering logic
-- **Session layer** – reading flow orchestration
-- **Display layer** – output backends
-- **Persistence layer** – state storage and recovery
-- **UI layer** – user interaction
-
-This structure makes the system easier to maintain and adapt to other embedded devices.
 
 ---
 
-# Reader Controls
-
-Current reader controls:
-
-- `n` – next page and auto-render using the currently selected render mode
-- `p` – previous page and auto-render using the currently selected render mode
-- `m` – cycle render mode for the current session
-- `r` / `rf` / `r100` / `r150` / `r200` – manual render commands
-- `q` – save progress, clear the display to white, and sleep the panel
-
-Default render behavior:
-
-- Books default to `r100`
-- Manga defaults to `r150`
-
-The selected render mode persists for the current reading session and is reused by page navigation.
-
----
-
-# Display Backends
-
-Display backend selection is controlled via the `KINDAR_DISPLAY` environment variable.
-
-### Terminal backend
-
-```
-KINDAR_DISPLAY=terminal python3 main.py
-```
-
-Used primarily for development and debugging.
-
-### E‑ink backend
-
-```
-KINDAR_DISPLAY=eink python3 main.py
-```
-
-The e‑ink backend is now connected to the Waveshare 7.5" display driver and can render real pages directly to the panel.
-
-Current behavior:
-
-- Rendered pages are pushed directly to the e‑ink display
-- Navigation commands can auto-render the next/previous page
-- Reader sessions can cycle render quality modes during reading
-- Exiting the reader clears the panel to white and puts the display into sleep mode
-
----
-
-# Hardware Target
-
-Primary device platform:
-
-- Raspberry Pi Zero 2 W
-- Waveshare 7.5" e‑ink display
-- Physical navigation buttons (planned)
-
-Design goals for the device:
-
-- Boot directly into reader mode
-- Minimal power consumption
-- Stable long‑running operation
-
----
-
-# Development Roadmap
-
-Near‑term milestones
-
-- E‑ink display quality and refresh tuning
-- GPIO‑based physical navigation buttons
-- Android → Raspberry Pi file transfer workflow
-- Automatic boot directly into reader mode
-- Embedded stability hardening
-- Power management improvements
-
-Future directions
-
-- Improved caching strategies
-- Performance optimizations for low‑power CPUs
-- Better display refresh control for e‑ink panels
-- Possible extraction of a reusable document rendering engine
-
----
-
-
-# Author
+## Author
 
 Rafet Bartuğ
-
-Software Engineering student exploring embedded systems, low‑power computing, and minimal device design.

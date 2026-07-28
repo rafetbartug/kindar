@@ -13,11 +13,13 @@ from display.terminal_display import TerminalDisplay
 from display.eink_display import EinkDisplay
 from display.preview_display import PreviewDisplay
 from core.config import DISPLAY_BACKEND, TARGET_HEIGHT, TARGET_WIDTH
-
+from core.input.actions import InputAction
+from core.input.base import BaseInput
+from core.input.menu_terminal_input import MenuTerminalInput
 logger = get_logger(__name__)
 
 
-def run_app():
+def run_app(menu_input: BaseInput | None = None):
     ensure_state_file()
     ensure_crash_state_file()
     crash_state = mark_app_start()
@@ -28,6 +30,7 @@ def run_app():
             crash_state.consecutive_startup_failures,
         )
         should_continue = handle_recovery_flow(crash_state)
+
         if not should_continue:
             mark_clean_exit()
             print("Recovery exit.")
@@ -36,31 +39,58 @@ def run_app():
     display = build_display()
     logger.info("Display initialized: %s", type(display).__name__)
 
+    if menu_input is None:
+        menu_input = MenuTerminalInput()
+
     while True:
         state = load_state()
         show_main_menu(state)
-        choice = input("Choice: ").strip()
 
-        if choice == "1":
+        action = menu_input.read_action()
+
+        logger.debug(
+            "Main menu action received: %s",
+            action.name,
+        )
+
+        if action == InputAction.CONTINUE_READING:
             continue_reading(display)
-        elif choice == "2":
+
+        elif action == InputAction.OPEN_MANGA:
             files = list_category("manga")
             selected = select_file(files)
+
             if selected:
                 logger.info("Opening manga: %s", selected)
-                open_reader("manga", selected, display=display)
-        elif choice == "3":
+                open_reader(
+                    "manga",
+                    selected,
+                    display=display,
+                )
+
+        elif action == InputAction.OPEN_BOOKS:
             files = list_category("books")
             selected = select_file(files)
+
             if selected:
                 logger.info("Opening book: %s", selected)
-                open_reader("books", selected, display=display)
-        elif choice == "0":
+                open_reader(
+                    "books",
+                    selected,
+                    display=display,
+                )
+
+        elif action == InputAction.EXIT_APP:
             logger.info("Kindar shutting down from main menu.")
             print("Bye.")
             mark_clean_exit()
             break
+
         else:
+            logger.warning(
+                "Invalid main menu action: %s",
+                action.name,
+            )
             print("Invalid choice.")
 
 def build_display():

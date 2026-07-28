@@ -1,5 +1,5 @@
 
-
+from core.documents.epub_document import EpubDocument
 from core.documents.cbz_document import CbzDocument
 from core.documents.pdf_document import PdfDocument
 
@@ -7,6 +7,7 @@ from core.documents.pdf_document import PdfDocument
 SUPPORTED_DOCUMENTS = {
     ".pdf": PdfDocument,
     ".cbz": CbzDocument,
+    ".epub": EpubDocument,
 }
 
 

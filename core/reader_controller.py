@@ -1,50 +1,112 @@
-from core.session import ReaderSession
+from core.controller.reader_actions import (
+    DispatchResult,
+    ReaderActionDispatcher,
+)
+from core.input.base import BaseInput
+from core.input.factory import build_reader_input
 from core.logging_config import get_logger
+from core.session import ReaderSession
+
 
 logger = get_logger(__name__)
 
 
-def open_reader(category, filename, display=None):
+def open_reader(
+    category,
+    filename,
+    display=None,
+    input_source: BaseInput | None = None,
+):
     try:
-        logger.info("Opening reader session for %s/%s.", category, filename)
-        session = ReaderSession(category, filename, display=display)
-    except ValueError as e:
-        logger.warning("Cannot open reader for %s/%s: %s", category, filename, e)
-        print(f"Cannot open reader: {e}")
+        logger.info(
+            "Opening reader session for %s/%s.",
+            category,
+            filename,
+        )
+        session = ReaderSession(
+            category,
+            filename,
+            display=display,
+        )
+    except ValueError as exc:
+        logger.warning(
+            "Cannot open reader for %s/%s: %s",
+            category,
+            filename,
+            exc,
+        )
+        print(f"Cannot open reader: {exc}")
         return
     except Exception:
-        logger.exception("Unexpected error while opening reader for %s/%s.", category, filename)
+        logger.exception(
+            "Unexpected error while opening reader for %s/%s.",
+            category,
+            filename,
+        )
         print("Cannot open reader: unexpected error.")
         return
 
-    session.show_opening_message()
-    logger.info("Reader session started for %s/%s.", category, filename)
+    if input_source is None:
+        try:
+            input_source = build_reader_input()
+        except ValueError as exc:
+            logger.warning(
+                "Input backend initialization failed: %s",
+                exc,
+            )
+            print(f"Input initialization failed: {exc}")
+            return
+        except Exception:
+            logger.exception(
+                "Unexpected input backend initialization failure."
+            )
+            print("Input initialization failed.")
+            return
 
-    # Acilista ilk sayfayi secili varsayilan render ile bas
+    dispatcher = ReaderActionDispatcher(session)
+
+    session.show_opening_message()
+    logger.info(
+        "Reader session started for %s/%s.",
+        category,
+        filename,
+    )
+
     session.render_selected_mode()
 
-    while True:
-        session.show_status()
-        command = input("Command: ").strip().lower()
-        logger.debug("Reader command received for %s/%s: %s", category, filename, command)
+    try:
+        while True:
+            session.show_status()
+            action = input_source.read_action()
 
-        if command == "n":
-            session.next_page(auto_render=True)
+            logger.debug(
+                "Reader action received for %s/%s: %s",
+                category,
+                filename,
+                action.name,
+            )
 
-        elif command == "p":
-            session.prev_page(auto_render=True)
+            result = dispatcher.dispatch(action)
 
-        elif command == "m":
-            session.handle_render_command("m")
+            if result == DispatchResult.EXIT_READER:
+                logger.info(
+                    "Reader session closed for %s/%s.",
+                    category,
+                    filename,
+                )
+                break
 
-        elif command in {"r", "rf", "r100", "r150", "r200"}:
-            session.handle_render_command(command)
+            if result == DispatchResult.UNKNOWN_ACTION:
+                logger.warning(
+                    "Invalid reader action for %s/%s: %s",
+                    category,
+                    filename,
+                    action.name,
+                )
+                print("Invalid command.")
 
-        elif command == "q":
-            logger.info("Saving and closing reader for %s/%s.", category, filename)
-            session.save_and_quit()
-            break
+    finally:
+        close = getattr(input_source, "close", None)
 
-        else:
-            logger.warning("Invalid reader command for %s/%s: %s", category, filename, command)
-            print("Invalid command.")
+        if callable(close):
+            close()
